@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Clockmaker's Last Hour — an escape room</title>
+<style>
+  :root {
+    --ink: #f3e5c3;
+    --ink-dim: #c9b48a;
+    --gold: #c9973f;
+    --gold-bright: #f0c96a;
+    --teal: #0d2f31;
+    --panel: #12282b;
+    --panel-edge: #2c4a4c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+    background: radial-gradient(1200px 700px at 50% 30%, #14383a 0%, #07191b 62%, #03090a 100%);
+    color: var(--ink);
+    overflow: hidden;
+  }
+  #app {
+    height: 100vh;
+    max-width: 1280px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-rows: auto 1fr auto auto;
+    box-shadow: 0 0 90px rgba(0, 0, 0, .8);
+  }
+
+  /* ---- top bar ---- */
+  #topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 8px 18px;
+    background: linear-gradient(180deg, #1a3436, #0e2426);
+    border-bottom: 2px solid var(--gold);
+  }
+  .brand { display: flex; align-items: center; gap: 13px; }
+  .brand-gear {
+    font-size: 38px; color: var(--gold-bright); line-height: 1;
+    display: inline-block; animation: spin 24s linear infinite;
+    text-shadow: 0 2px 10px rgba(240, 201, 106, .45);
+  }
+  .brand h1 { font-size: 25px; letter-spacing: .04em; color: var(--gold-bright); font-variant: small-caps; }
+  .brand p { font-size: 13.5px; color: var(--ink-dim); font-style: italic; }
+  .top-actions { display: flex; align-items: center; gap: 10px; }
+  .timer {
+    display: flex; align-items: center; gap: 7px;
+    background: #08181a; border: 1.5px solid var(--panel-edge); border-radius: 9px;
+    padding: 7px 13px; font-size: 19px;
+  }
+  .timer strong { font-variant-numeric: tabular-nums; color: var(--gold-bright); letter-spacing: .08em; }
+  .hud-btn {
+    font: inherit; font-size: 15px; cursor: pointer;
+    color: var(--ink); background: linear-gradient(180deg, #23484a, #16302f);
+    border: 1.5px solid var(--gold); border-radius: 9px; padding: 8px 15px;
+    transition: transform .12s, box-shadow .12s;
+  }
+  .hud-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(201, 151, 63, .35); }
+  .lock-pips { display: flex; gap: 7px; }
+  .pip {
+    font-size: 13px; padding: 6px 10px; border-radius: 999px;
+    border: 1.5px solid var(--panel-edge); color: var(--ink-dim); background: #08181a;
+  }
+  .pip.open { border-color: var(--gold-bright); color: var(--gold-bright); box-shadow: 0 0 12px rgba(240, 201, 106, .35); }
+
+  /* ---- the room ---- */
+  #room { position: relative; min-height: 0; background: #082124; }
+  #scene { width: 100%; height: 100%; display: block; }
+  .hot { cursor: pointer; }
+  .hot:hover { filter: brightness(1.14) drop-shadow(0 0 7px rgba(240, 201, 106, .55)); }
+  .numeral { fill: #5b4322; font-family: Georgia, serif; font-weight: bold; text-anchor: middle; }
+  .shelf-label { fill: #e8d5a8; font-size: 15.5px; font-style: italic; text-anchor: middle; }
+  .safe-label { fill: #f0c96a; font-size: 14px; letter-spacing: .22em; text-anchor: middle; font-family: Georgia, serif; }
+  .keypad-mini { fill: #9fe8b0; font-size: 21px; letter-spacing: .3em; text-anchor: middle; font-family: 'Courier New', monospace; font-weight: bold; }
+  .plaque { fill: #f0c96a; font-size: 13px; letter-spacing: .11em; text-anchor: middle; font-family: Georgia, serif; }
+  .poster-title { fill: #9fd4e8; font-size: 12px; letter-spacing: .07em; text-anchor: middle; font-family: Georgia, serif; }
+  .door-label { fill: #f0c96a; font-size: 16px; letter-spacing: .26em; text-anchor: middle; font-family: Georgia, serif; }
+  .gear { transform-box: fill-box; transform-origin: center; animation: spin 20s linear infinite; }
+  .gear-rev { animation-name: spin-rev; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spin-rev { to { transform: rotate(-360deg); } }
+  .pendulum { transform-origin: 962px 300px; animation: swing 2.4s ease-in-out infinite; }
+  @keyframes swing { 0%, 100% { transform: rotate(7deg); } 50% { transform: rotate(-7deg); } }
+  .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker 1.7s ease-in-out infinite; }
+  @keyframes flicker { 0%, 100% { transform: scale(1) rotate(-2deg); } 40% { transform: scale(1.12, 1.2) rotate(2.5deg); } 70% { transform: scale(.94, 1.05) rotate(-1deg); } }
+  .dust { fill: #ffe9a8; opacity: .35; animation: drift linear infinite; }
+  @keyframes drift { from { transform: translateY(0); opacity: .1; } 50% { opacity: .5; } to { transform: translateY(-46px); opacity: .05; } }
+  .pulse-ring { animation: pulse 2.2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: .25; } 50% { opacity: .9; } }
+
+  /* ---- message + objective ---- */
+  #messagebar {
+    padding: 8px 18px 7px;
+    background: linear-gradient(180deg, #10292b, #0b1e20);
+    border-top: 2px solid var(--gold);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 26px;
+  }
+  .message { font-size: 17.5px; line-height: 1.35; }
+  .objective { font-size: 14.5px; color: var(--ink-dim); text-align: right; white-space: nowrap; }
+  .objective span {
+    color: #08181a; background: var(--gold-bright); border-radius: 5px;
+    padding: 1.5px 8px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; margin-right: 7px;
+  }
+
+  /* ---- inventory tray ---- */
+  #tray {
+    display: flex; align-items: stretch; gap: 16px;
+    padding: 10px 18px 12px;
+    background: linear-gradient(180deg, #0b1e20, #061416);
+    border-top: 1px solid var(--panel-edge);
+  }
+  .tray-label { font-size: 14px; letter-spacing: .24em; color: var(--gold-bright); align-self: center; line-height: 1.5; }
+  .tray-label small { letter-spacing: .04em; color: var(--ink-dim); font-style: italic; font-size: 12.5px; }
+  .slots { display: flex; gap: 10px; }
+  .slot {
+    width: 104px; height: 86px; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font: inherit; font-size: 13px; color: var(--ink);
+    background: radial-gradient(90px 70px at 50% 32%, #1d3d3f, #0e2426);
+    border: 1.5px solid var(--panel-edge);
+  }
+  .slot.filled { cursor: pointer; border-color: var(--gold); transition: transform .12s, box-shadow .12s; }
+  .slot.filled:hover { transform: translateY(-3px); box-shadow: 0 7px 16px rgba(0, 0, 0, .5); }
+  .slot.selected { box-shadow: 0 0 0 2.5px var(--gold-bright), 0 0 22px rgba(240, 201, 106, .55); transform: translateY(-3px); }
+  .slot.empty { color: #5d7a7c; border-style: dashed; }
+  .slot-ghost { font-size: 26px; line-height: 1; }
+  .item-icon { width: 46px; height: 46px; }
+  .held { margin-left: auto; max-width: 340px; align-self: center; }
+  .held strong { color: var(--gold-bright); font-size: 16.5px; }
+  .held p { font-size: 14px; color: var(--ink-dim); font-style: italic; line-height: 1.4; }
+  .held .held-hint { font-style: normal; font-size: 12.5px; margin-top: 3px; color: #7fa3a5; }
+
+  /* ---- close-up panels ---- */
+  .panel-backdrop {
+    position: fixed; inset: 0; z-index: 20;
+    background: rgba(3, 10, 11, .62);
+    display: flex; align-items: center; justify-content: center;
+    animation: fadein .22s ease-out;
+  }
+  @keyframes fadein { from { opacity: 0; } }
+  body.shot .panel, body.shot .panel-backdrop { animation: none; }
+  .panel {
+    position: relative; width: min(480px, 92vw);
+    background: linear-gradient(180deg, #173336, #0e2426);
+    border: 2.5px solid var(--gold); border-radius: 18px;
+    padding: 26px 32px 28px; text-align: center;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .75), inset 0 1px 0 rgba(240, 201, 106, .35);
+    animation: rise .28s cubic-bezier(.2, 1.4, .4, 1);
+  }
+  @keyframes rise { from { transform: translateY(26px) scale(.96); opacity: 0; } }
+  .panel h2 { font-variant: small-caps; letter-spacing: .06em; color: var(--gold-bright); font-size: 27px; margin-bottom: 12px; }
+  .panel-close {
+    position: absolute; top: 10px; right: 12px; width: 34px; height: 34px;
+    font-size: 16px; color: var(--ink); background: #08181a;
+    border: 1.5px solid var(--panel-edge); border-radius: 50%; cursor: pointer;
+  }
+  .panel-close:hover { border-color: var(--gold-bright); color: var(--gold-bright); }
+  .panel-note { font-size: 15.5px; color: var(--ink-dim); font-style: italic; line-height: 1.5; margin: 10px 0; }
+  .panel-note.small { font-size: 13px; }
+  .big-btn {
+    font: inherit; font-size: 16.5px; cursor: pointer; margin-top: 14px;
+    color: #241806; background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+    border: none; border-radius: 11px; padding: 12px 26px; font-weight: bold;
+    box-shadow: 0 6px 18px rgba(201, 151, 63, .4); transition: transform .12s;
+  }
+  .big-btn:hover { transform: translateY(-2px); }
+
+  .note-paper {
+    background: linear-gradient(175deg, #f7ecd2, #e9d9b4);
+    color: #4a3410; border-radius: 5px; padding: 30px 30px 24px;
+    transform: rotate(-1.6deg);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, .55);
+  }
+  .note-hand { font-size: 21px; line-height: 1.55; font-style: italic; }
+  .note-hand strong { color: #8a2e1d; }
+  .note-sign { margin-top: 16px; text-align: right; font-style: italic; font-size: 16px; color: #7a5a28; }
+
+  .dial-readout {
+    display: flex; justify-content: center; align-items: center; gap: 8px;
+    font-family: 'Courier New', monospace; font-weight: bold; font-size: 64px;
+    color: #9fe8b0; background: #08120c; border: 2px solid #2c4a34; border-radius: 14px;
+    padding: 10px 0 6px; margin: 14px 30px; letter-spacing: .1em;
+    text-shadow: 0 0 18px rgba(159, 232, 176, .6);
+  }
+  .dial-readout em { font-style: normal; opacity: .7; }
+  .dial-controls { display: flex; justify-content: center; gap: 34px; margin-top: 8px; }
+  .dial-group { display: flex; align-items: center; gap: 8px; }
+  .dial-group label { font-size: 14px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-dim); margin-right: 2px; }
+  .dial-group button {
+    font: inherit; font-size: 20px; min-width: 48px; height: 48px; cursor: pointer;
+    color: var(--gold-bright); background: linear-gradient(180deg, #23484a, #12282b);
+    border: 1.5px solid var(--gold); border-radius: 11px;
+  }
+  .dial-group button:hover { background: #2c5a5c; }
+  .dial-group button:active { transform: scale(.94); }
+
+  .keypad-display {
+    font-family: 'Courier New', monospace; font-weight: bold; font-size: 46px;
+    color: #9fe8b0; background: #08120c; border: 2px solid #2c4a34; border-radius: 13px;
+    padding: 8px 0 4px; margin: 12px 46px 16px; letter-spacing: .22em;
+    text-shadow: 0 0 16px rgba(159, 232, 176, .6);
+  }
+  .keypad-grid { display: grid; grid-template-columns: repeat(3, 84px); gap: 10px; justify-content: center; }
+  .key {
+    font: inherit; font-size: 24px; height: 58px; cursor: pointer;
+    color: var(--ink); background: linear-gradient(180deg, #2c3e46, #17242c);
+    border: 1.5px solid #46525e; border-radius: 12px;
+    box-shadow: 0 4px 0 #0a1116; transition: transform .07s, box-shadow .07s;
+  }
+  .key:hover { border-color: var(--gold); color: var(--gold-bright); }
+  .key:active { transform: translateY(3px); box-shadow: 0 1px 0 #0a1116; }
+
+  .ending-moon { font-size: 58px; color: #e9f1ff; text-shadow: 0 0 34px rgba(188, 216, 255, .8); line-height: 1.1; }
+  .ending-line { font-size: 16.5px; line-height: 1.6; color: var(--ink); }
+  .ending-stats { display: flex; justify-content: center; gap: 14px; margin: 20px 0 6px; }
+  .ending-stats div {
+    background: #08181a; border: 1.5px solid var(--panel-edge); border-radius: 12px;
+    padding: 12px 18px; min-width: 118px;
+  }
+  .ending-stats span { display: block; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 5px; }
+  .ending-stats strong { font-size: 23px; color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+  .ending-stats .stars { letter-spacing: .14em; }
+
+  @media (max-width: 900px) {
+    .brand p, .held, .objective { display: none; }
+    .slot { width: 78px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar"></header>
+  <main id="room" aria-label="Escape room"></main>
+  <section id="messagebar"></section>
+  <section id="tray" aria-label="Inventory"></section>
+</div>
+<div id="panel-root"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
